@@ -9,6 +9,7 @@ app = Flask(__name__)
 # resolve path from this file so gunicorn and direct runs both find the model
 MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "flight_price_model.joblib"
 model = joblib.load(MODEL_PATH)
+MODEL_NAME = type(model.steps[-1][1]).__name__ if hasattr(model, "steps") else type(model).__name__
 
 FEATURE_COLS = ["distance", "month", "dayofweek", "flightType", "agency"]
 VALID_CABINS = {"economic", "premium", "firstClass"}
@@ -17,7 +18,7 @@ VALID_AGENCIES = {"Rainbow", "CloudFy", "FlyingDrops"}
 
 @app.route("/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "model": "RandomForest_Tuned"}), 200
+    return jsonify({"status": "ok", "model": MODEL_NAME}), 200
 
 
 @app.route("/predict", methods=["POST"])
