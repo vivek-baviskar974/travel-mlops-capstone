@@ -1,0 +1,76 @@
+import mlflow
+import mlflow.sklearn
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.model_selection import GroupShuffleSplit
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+df = pd.read_csv("data/flights.csv")
+dt = pd.to_datetime(df["date"])
+df["month"] = dt.dt.month
+df["dayofweek"] = dt.dt.day_of_week
+
+features = ["distance", "month", "dayofweek", "flightType", "agency"]
+target = "price"
+
+splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+train_idx, test_idx = next(splitter.split(df, df[target], df["travelCode"]))
+
+X_train = df.iloc[train_idx][features].copy()
+y_train = df.iloc[train_idx][target].copy()
+X_test = df.iloc[test_idx][features].copy()
+y_test = df.iloc[test_idx][target].copy()
+
+prep = ColumnTransformer(
+    transformers=[
+        ("cat", OneHotEncoder(handle_unknown="ignore"), ["flightType", "agency"]),
+        ("num", "passthrough", ["distance", "month", "dayofweek"]),
+    ]
+)
+
+models = {
+    "LinearRegression": (LinearRegression(), {"model_type": "linear"}),
+    "RandomForest_Tuned": (
+        RandomForestRegressor(
+            n_estimators=80, max_depth=14, min_samples_leaf=5, n_jobs=-1, random_state=42
+        ),
+        {"n_estimators": 80, "max_depth": 14, "min_samples_leaf": 5},
+    ),
+    "HistGradientBoosting": (
+        HistGradientBoostingRegressor(
+            max_iter=200, learning_rate=0.08, max_depth=10, random_state=42
+        ),
+        {"max_iter": 200, "learning_rate": 0.08, "max_depth": 10},
+    ),
+}
+
+mlflow.set_experiment("flight-price-regression")
+
+for name, (estimator, params) in models.items():
+    pipe = Pipeline([("prep", prep), ("model", estimator)])
+    with mlflow.start_run(run_name=name):
+        pipe.fit(X_train, y_train)
+        preds = pipe.predict(X_test)
+
+        r2 = round(r2_score(y_test, preds), 4)
+        mae = round(mean_absolute_error(y_test, preds), 2)
+        rmse = round(root_mean_squared_error(y_test, preds), 2)
+
+        mlflow.log_params(params)
+        mlflow.log_param("split", "GroupShuffleSplit_travelCode_80_20")
+        mlflow.log_param("features", ",".join(features))
+        mlflow.log_metrics({"R2": r2, "MAE": mae, "RMSE": rmse})
+        mlflow.sklearn.log_model(
+    pipe,
+    name="model",
+    skops_trusted_types=[
+        "sklearn.tree._tree.Tree",
+        "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
+    ],
+)
+
+        print(f"{name}: R2={r2} | MAE={mae} | RMSE={rmse}")
