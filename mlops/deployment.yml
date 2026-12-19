@@ -3,6 +3,7 @@ kind: Deployment
 metadata:
   name: flight-price-api
 spec:
+  # 2 pods, so the api stays up if one fails
   replicas: 2
   selector:
     matchLabels:
@@ -15,7 +16,8 @@ spec:
       containers:
         - name: flight-price-api
           image: travel-flight-api:latest
-          imagePullPolicy: Never
+          # image is built locally, so don't pull from docker hub
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
 ---
@@ -24,10 +26,13 @@ kind: Service
 metadata:
   name: flight-price-service
 spec:
+  # NodePort, to open the api from my laptop
   type: NodePort
   selector:
     app: flight-price-api
   ports:
+    # service port 5000 goes to port 5000 in the pod
     - port: 5000
       targetPort: 5000
+      # open it at 127.0.0.1:30005
       nodePort: 30005

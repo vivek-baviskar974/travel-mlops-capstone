@@ -1,23 +1,23 @@
-// CI/CD pipeline for the Travel Flight Price API
 pipeline {
     agent any
 
     stages {
-        // Pull the latest code from GitHub
+        // get the code from github
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        // Build the slim API Docker image from the repo root
+        // build the api image, same command I use locally
         stage('Build Image') {
             steps {
                 sh 'docker build -f mlops/Dockerfile -t travel-flight-api:latest .'
             }
         }
 
-        // Load the model inside the built image and verify the sample prediction
+        // run the image once, load the model and predict a sample
+        // build fails if the price is not near 659.87
         stage('Smoke Test') {
             steps {
                 sh '''
