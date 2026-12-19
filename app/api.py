@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 import joblib
 import pandas as pd
@@ -36,8 +37,8 @@ def predict():
     except (TypeError, ValueError):
         return jsonify({"error": "distance must be numeric; month and dayofweek must be integers."}), 400
 
-    if distance <= 0:
-        return jsonify({"error": "distance must be greater than 0."}), 400
+    if not math.isfinite(distance) or distance <= 0:
+        return jsonify({"error": "distance must be a finite number greater than 0."}), 400
     if not 1 <= month <= 12:
         return jsonify({"error": "month must be between 1 and 12."}), 400
     if not 0 <= dayofweek <= 6:

@@ -1,3 +1,5 @@
+import joblib
+from pathlib import Path
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -9,8 +11,9 @@ from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-df = pd.read_csv("data/flights.csv")
-dt = pd.to_datetime(df["date"])
+ROOT = Path(__file__).resolve().parent.parent
+df = pd.read_csv(ROOT / "data" / "flights.csv")
+dt = pd.to_datetime(df["date"], format="%m/%d/%Y")
 df["month"] = dt.dt.month
 df["dayofweek"] = dt.dt.day_of_week
 
@@ -54,6 +57,9 @@ for name, (estimator, params) in models.items():
     pipe = Pipeline([("prep", prep), ("model", estimator)])
     with mlflow.start_run(run_name=name):
         pipe.fit(X_train, y_train)
+        if name == "RandomForest_Tuned":
+            (ROOT / "models").mkdir(exist_ok=True)
+            joblib.dump(pipe, ROOT / "models" / "flight_price_model.joblib", compress=3)
         preds = pipe.predict(X_test)
 
         r2 = round(r2_score(y_test, preds), 4)
@@ -65,12 +71,12 @@ for name, (estimator, params) in models.items():
         mlflow.log_param("features", ",".join(features))
         mlflow.log_metrics({"R2": r2, "MAE": mae, "RMSE": rmse})
         mlflow.sklearn.log_model(
-    pipe,
-    name="model",
-    skops_trusted_types=[
-        "sklearn.tree._tree.Tree",
-        "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
-    ],
-)
+            pipe,
+            name="model",
+            skops_trusted_types=[
+                "sklearn.tree._tree.Tree",
+                "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
+            ],
+        )
 
         print(f"{name}: R2={r2} | MAE={mae} | RMSE={rmse}")
