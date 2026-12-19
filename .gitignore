@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+mlruns/
+notebooks/Sample_ML_Template.ipynb
+fill_*.py
+map.txt
+notebooks/Sample_ML_Template.ipynb
