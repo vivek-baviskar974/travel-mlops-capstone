@@ -1,3 +1,5 @@
+# train, log, and compare flight price models in mlflow; register the chosen random forest
+
 import joblib
 from pathlib import Path
 import mlflow
@@ -20,6 +22,7 @@ df["dayofweek"] = dt.dt.day_of_week
 features = ["distance", "month", "dayofweek", "flightType", "agency"]
 target = "price"
 
+# split by travelCode so outbound and return legs stay in the same set
 splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
 train_idx, test_idx = next(splitter.split(df, df[target], df["travelCode"]))
 
@@ -53,10 +56,12 @@ models = {
 
 mlflow.set_experiment("flight-price-regression")
 
+# fit, evaluate, and log each model run
 for name, (estimator, params) in models.items():
     pipe = Pipeline([("prep", prep), ("model", estimator)])
     with mlflow.start_run(run_name=name):
         pipe.fit(X_train, y_train)
+        # overwrite the serving model only with the chosen random forest
         if name == "RandomForest_Tuned":
             (ROOT / "models").mkdir(exist_ok=True)
             joblib.dump(pipe, ROOT / "models" / "flight_price_model.joblib", compress=3)
@@ -70,9 +75,13 @@ for name, (estimator, params) in models.items():
         mlflow.log_param("split", "GroupShuffleSplit_travelCode_80_20")
         mlflow.log_param("features", ",".join(features))
         mlflow.log_metrics({"R2": r2, "MAE": mae, "RMSE": rmse})
+
+        # register only the chosen random forest model; allow tree types for skops loading
+        reg_name = "flight-price-model" if name == "RandomForest_Tuned" else None
         mlflow.sklearn.log_model(
             pipe,
             name="model",
+            registered_model_name=reg_name,
             skops_trusted_types=[
                 "sklearn.tree._tree.Tree",
                 "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
