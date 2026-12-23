@@ -1,3 +1,4 @@
+// ci/cd pipeline for the flight price api
 pipeline {
     agent any
 
@@ -32,11 +33,23 @@ assert abs(pred - 659.87) < 0.05, f'Unexpected prediction: {pred}'
                 '''
             }
         }
+
+        // replace any running api container with the new image
+        stage('Deploy') {
+            steps {
+                sh '''
+                docker rm -f travel-flight-api || true
+                docker run -d --name travel-flight-api -p 5002:5000 travel-flight-api:latest
+                sleep 3
+                docker exec travel-flight-api python -c "import urllib.request as u; print(u.urlopen('http://localhost:5000/health').read())"
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo 'Build and smoke test passed.'
+            echo 'Build, smoke test, and deploy passed.'
         }
         failure {
             echo 'Pipeline failed. Check console output above.'

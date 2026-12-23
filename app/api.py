@@ -1,3 +1,4 @@
+# flask api for flight price prediction (/health and /predict)
 import math
 from pathlib import Path
 import joblib
